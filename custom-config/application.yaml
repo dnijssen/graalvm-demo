@@ -1,0 +1,2 @@
+hello:
+  from: config/application.yaml
