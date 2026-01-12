@@ -9,9 +9,9 @@ import org.springframework.amqp.rabbit.core.RabbitTemplate
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
-import org.testcontainers.containers.RabbitMQContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
+import org.testcontainers.rabbitmq.RabbitMQContainer
 
 @Testcontainers
 @SpringBootTest(classes = [RabbitTestConfiguration::class])
@@ -35,7 +35,7 @@ class TestcontainersTests(
         rabbitTemplate.convertAndSend("world")
 
         await untilAsserted {
-            assertEquals(1, rabbitAdmin.getQueueProperties("hello-world")[RabbitAdmin.QUEUE_MESSAGE_COUNT] as Int)
+            assertEquals(1, rabbitAdmin.getQueueInfo("hello-world")?.messageCount)
         }
     }
 }
