@@ -1,9 +1,9 @@
 plugins {
-    kotlin("jvm") version "2.1.20"
-    kotlin("plugin.spring") version "2.1.20"
-    id("org.springframework.boot") version "3.4.4"
+    kotlin("jvm") version "2.2.21"
+    kotlin("plugin.spring") version "2.2.21"
+    id("org.springframework.boot") version "3.5.9"
     id("io.spring.dependency-management") version "1.1.7"
-    id("org.graalvm.buildtools.native") version "0.10.6"
+    id("org.graalvm.buildtools.native") version "0.11.3"
 }
 
 group = "com.example"
@@ -20,26 +20,67 @@ repositories {
 }
 
 dependencies {
+    implementation("org.springframework.boot:spring-boot-starter-amqp")
     implementation("org.springframework.boot:spring-boot-starter-webflux")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation("io.projectreactor.kotlin:reactor-kotlin-extensions")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-reactor")
-    testImplementation("org.springframework.boot:spring-boot-starter-test")
-    testImplementation("io.projectreactor:reactor-test")
-    testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 kotlin {
     compilerOptions {
-        freeCompilerArgs.addAll("-Xjsr305=strict")
+        freeCompilerArgs.addAll("-Xjsr305=strict", "-Xannotation-default-target=param-property")
     }
 }
 
-tasks.withType<Test> {
-    useJUnitPlatform()
+testing {
+    suites {
+        configureEach {
+            if (this is JvmTestSuite) {
+                useJUnitJupiter()
+                dependencies {
+                    implementation("org.springframework.boot:spring-boot-starter-test")
+                    implementation("io.projectreactor:reactor-test")
+                    implementation("org.jetbrains.kotlin:kotlin-test-junit5")
+                    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test")
+                    runtimeOnly("org.junit.platform:junit-platform-launcher")
+                    implementation("org.awaitility:awaitility")
+                    implementation("org.awaitility:awaitility-kotlin")
+                    implementation("org.springframework.boot:spring-boot-testcontainers")
+                    implementation("org.testcontainers:junit-jupiter")
+                    implementation("org.testcontainers:rabbitmq")
+                }
+            }
+        }
+        val test by getting(JvmTestSuite::class) {
+            // Nothing here..
+        }
+        register<JvmTestSuite>("integrationTest") {
+            sources {
+                kotlin
+                resources
+            }
+            dependencies {
+                implementation(project())
+            }
+            targets {
+                all {
+                    testTask.configure {
+                        shouldRunAfter(test)
+                    }
+                }
+            }
+        }
+    }
+}
+
+configurations.named("integrationTestImplementation") {
+    extendsFrom(configurations.implementation.get())
+}
+
+tasks.named("check") {
+    dependsOn(testing.suites.named("integrationTest"))
 }
 
 graalvmNative {
@@ -50,5 +91,9 @@ graalvmNative {
                 "--libc=musl"
             )
         }
+    }
+    registerTestBinary("integrationTest") {
+        usingSourceSet(sourceSets.getByName("integrationTest"))
+        forTestTask(tasks.named<Test>("integrationTest"))
     }
 }
